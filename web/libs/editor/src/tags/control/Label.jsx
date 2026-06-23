@@ -162,6 +162,9 @@ const Model = types
       }
 
       const labels = self.parent;
+      const wasSelected = self.selected;
+      const labelValue = self.alias || self.value;
+      const valueType = labels.valueType;
 
       // check if there is a region selected and if it is and user
       // is changing the label we need to make sure that region is
@@ -249,12 +252,30 @@ const Model = types
       }
 
       applicableRegions.forEach((region) => {
-        if (region) {
-          region.setValue(self.parent);
-          region.notifyDrawingFinished();
-          // hack to trigger RichText re-render the region
-          region.updateSpans?.();
+        const result = region.results.find((r) => r.from_name === labels);
+        const currentValues = result?.mainValue ?? [];
+
+        const nextValues = wasSelected
+          ? currentValues.filter((value) => value !== labelValue)
+          : [...new Set([...currentValues, labelValue])];
+
+        if (result) {
+          result.setValue(nextValues);
+        } else if (!wasSelected) {
+          region.results.push({
+            area: region,
+            from_name: labels,
+            to_name: region.object,
+            type: labels.resultType,
+            value: {
+              [labels.valueType]: [labelValue],
+            },
+          });
         }
+
+        region.updateAppearenceFromState?.();
+        region.notifyDrawingFinished();
+        region.updateSpans?.();
       });
     },
 
